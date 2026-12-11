@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cheap Flights</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <h1>Cheap Flights</h1>
+    <p class="muted">Add as many airports and dates as you like. Every combination is searched and the cheapest flights are listed.</p>
+
+    <form id="search" class="card" autocomplete="off">
+      <!-- Each list: type or pick a value, then Add (or Enter); click a chip to remove it -->
+      <div class="field">
+        <label for="from-in">From</label>
+        <div class="adder"><input id="from-in" placeholder="SLC" maxlength="3"><button type="button" data-add="from">Add</button></div>
+        <div class="chips" id="from-list"></div>
+      </div>
+      <div class="field">
+        <label for="to-in">To</label>
+        <div class="adder"><input id="to-in" placeholder="MSP" maxlength="3"><button type="button" data-add="to">Add</button></div>
+        <div class="chips" id="to-list"></div>
+      </div>
+      <div class="field">
+        <label for="depart-in">Departure dates</label>
+        <div class="adder"><input id="depart-in" type="date"><button type="button" data-add="depart">Add</button></div>
+        <div class="chips" id="depart-list"></div>
+      </div>
+      <div class="field">
+        <label for="return-in">Return dates <span class="muted">(leave empty for one way)</span></label>
+        <div class="adder"><input id="return-in" type="date"><button type="button" data-add="return">Add</button></div>
+        <div class="chips" id="return-list"></div>
+      </div>
+      <label class="check"><input type="checkbox" id="nonstop" checked> Nonstop only</label>
+      <p id="cost" class="muted"></p>
+      <button type="submit" id="go" class="primary">Search</button>
+      <p id="form-note" class="note" role="status"></p>
+    </form>
+
+    <section id="results"></section>
+    <p class="muted small">Prices from Google Flights through SerpAPI. Round-trip prices include the return flight; pick it on Google Flights.</p>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>

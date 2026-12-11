@@ -1,0 +1,58 @@
+# Runs a flight search when the site opens an issue titled "Flight search ...", saves the results
+# to results/<id>.json for the page to show, comments a summary on the issue and closes it.
+# Only issues opened by the repository's owner are searched, so nobody else can spend your credits.
+# Needs one repository secret, SERPAPI_KEY (Settings > Secrets and variables > Actions).
+name: Flight search
+
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  contents: write # to save the results
+  issues: write   # to comment and close the issue
+
+concurrency:
+  group: flight-search
+  cancel-in-progress: false
+
+jobs:
+  search:
+    if: github.event.issue.user.login == github.repository_owner && startsWith(github.event.issue.title, 'Flight search')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Search
+        id: search
+        run: python search.py
+        env:
+          ISSUE_BODY: ${{ github.event.issue.body }}
+          SERPAPI_KEY: ${{ secrets.SERPAPI_KEY }}
+          SUMMARY_FILE: ${{ runner.temp }}/summary.md
+
+      - name: Save the results
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add results
+          git commit -m "Flight search results (#${{ github.event.issue.number }})"
+          for try in 1 2 3; do git pull --rebase -q && git push -q && break; sleep 5; done
+
+      - name: Comment and close the issue
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/summary.md" ]; then
+            gh issue comment "$NUMBER" --body-file "$RUNNER_TEMP/summary.md"
+          else
+            gh issue comment "$NUMBER" --body "The search failed. Open the Actions tab for the reason."
+          fi
+          gh issue close "$NUMBER"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.issue.number }}
