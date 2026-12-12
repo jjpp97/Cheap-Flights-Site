@@ -1,0 +1,30 @@
+{
+ "id": "cv483lbv50e5",
+ "request": {
+  "id": "cv483lbv50e5",
+  "from": [
+   "SLC"
+  ],
+  "to": [
+   "MSP"
+  ],
+  "depart": [
+   "2027-02-04",
+   "2027-02-05"
+  ],
+  "return": [
+   "2027-02-08",
+   "2027-02-09"
+  ],
+  "nonstop": true
+ },
+ "searched": "2026-12-12T00:48:46Z",
+ "searches": 4,
+ "errors": [
+  "2027-02-04 to 2027-02-08: SerpAPI returned HTTP 401",
+  "2027-02-04 to 2027-02-09: SerpAPI returned HTTP 401",
+  "2027-02-05 to 2027-02-08: SerpAPI returned HTTP 401",
+  "2027-02-05 to 2027-02-09: SerpAPI returned HTTP 401"
+ ],
+ "options": []
+}
