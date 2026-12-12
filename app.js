@@ -1,9 +1,8 @@
-// The repository this site lives in. Searches are opened as issues there and run by its Action.
-const REPO = "jjpp97/Cheap-Flights-Site";
-const MAX_SEARCHES = 20;   // keep the same as search.py
-const POLL_MS = 10000;
-const POLL_FOR_MS = 6 * 60000;
-const SAVED_KEY = "cheap-flights-searches";
+// The Cloudflare Worker that runs searches (worker/worker.js)
+const WORKER_URL = "https://cheap-flights.mastermouse14.workers.dev";
+const MAX_SEARCHES = 20;   // keep the same as worker.js
+const SAVED_KEY = "cheap-flights-results";
+const PASSCODE_KEY = "cheap-flights-passcode";
 
 const lists = { from: [], to: [], depart: [], return: [] };
 const esc = text => String(text ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -91,45 +90,64 @@ document.addEventListener("click", e => {
   }
 });
 
-// Search: opens a pre-filled issue on GitHub; submitting it there starts the search
-$("search").addEventListener("submit", e => {
+// Search: sends the search to the Worker and shows what comes back
+let pending = null; // the search running now, shown as a waiting card
+
+try { $("passcode").value = localStorage.getItem(PASSCODE_KEY) || ""; } catch { /* not remembered */ }
+
+$("search").addEventListener("submit", async e => {
   e.preventDefault();
+  if (pending) return;
   // Anything typed but not added yet counts too
   for (const name of AIRPORTS) if ($(`${name}-in`).value) add(name);
   if (!lists.from.length || !lists.to.length || !lists.depart.length) { say("Add at least one From airport, one To airport and one departure date."); return; }
   const n = lists.depart.length * Math.max(1, lists.return.length);
   if (n > MAX_SEARCHES) { say(`That is ${n} searches; remove some dates (the most at once is ${MAX_SEARCHES}).`); return; }
-  const id = Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
-  const search = { id, ...lists, nonstop: $("nonstop").checked };
-  const title = `Flight search ${id}: ${lists.from.join(",")} to ${lists.to.join(",")}`;
-  const body = "Submit this issue to run the search. Results appear on the site in about a minute.\n\n```json\n" + JSON.stringify(search) + "\n```\n";
-  window.open(`https://github.com/${REPO}/issues/new?` + new URLSearchParams({ title, body }), "_blank", "noopener");
-  saveSearch({ id, request: search, asked: Date.now() });
-  say("Submit the issue that just opened on GitHub. The results will show up below.");
+  const passcode = $("passcode").value.trim();
+  if (!passcode) { say("Enter the passcode."); return; }
+  try { localStorage.setItem(PASSCODE_KEY, passcode); } catch { /* not remembered */ }
+
+  const request = { ...JSON.parse(JSON.stringify(lists)), nonstop: $("nonstop").checked };
+  pending = { id: Date.now().toString(36), request };
+  say("");
+  $("go").disabled = true;
+  $("go").textContent = "Searching…";
   drawSaved();
-  clearTimeout(pollTimer);
-  pollTimer = setTimeout(poll, POLL_MS);
+  try {
+    const res = await fetch(WORKER_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...request, passcode }) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `The search service returned ${res.status}.`);
+    saveSearch({ ...pending, result: data });
+  } catch (err) {
+    say(err instanceof TypeError ? "Couldn't reach the search service. Check your connection and try again." : err.message);
+  } finally {
+    pending = null;
+    $("go").disabled = false;
+    $("go").textContent = "Search";
+    drawSaved();
+  }
 });
 
 // ---------- Results ----------
-// Searches made from this browser are remembered here, newest first
+// Results of searches made from this browser are remembered here, newest first
 function savedSearches() {
   try { return JSON.parse(localStorage.getItem(SAVED_KEY)) || []; } catch { return []; }
 }
 function saveSearch(s) {
-  const all = [s, ...savedSearches().filter(x => x.id !== s.id)].slice(0, 10);
+  const all = [s, ...savedSearches().filter(x => x.id !== s.id)].slice(0, 8);
   try { localStorage.setItem(SAVED_KEY, JSON.stringify(all)); } catch { /* not remembered */ }
+  if (!savedSearches().some(x => x.id === s.id)) shownOnly = s; // storage unavailable: still show it
 }
+let shownOnly = null;
 
-const found = {}; // id -> results file, once it exists
-
-async function fetchResult(id) {
-  const res = await fetch(`https://api.github.com/repos/${REPO}/contents/results/${id}.json`,
-    { headers: { Accept: "application/vnd.github.raw+json" }, cache: "no-store" });
-  if (res.status === 404) return null;
-  if (!res.ok) throw new Error(`GitHub returned ${res.status}`);
-  return res.json();
-}
+$("results").addEventListener("click", e => {
+  const remove = e.target.closest("[data-remove]");
+  if (!remove) return;
+  const all = savedSearches().filter(x => x.id !== remove.dataset.remove);
+  try { localStorage.setItem(SAVED_KEY, JSON.stringify(all)); } catch { /* not remembered */ }
+  if (shownOnly?.id === remove.dataset.remove) shownOnly = null;
+  drawSaved();
+});
 
 const money = n => `$${Number(n).toLocaleString()}`;
 const time = t => (t ? new Date(t.replace(" ", "T")).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "–");
@@ -138,13 +156,11 @@ const dateText = d => new Date(`${d}T12:00`).toLocaleDateString([], { weekday: "
 
 function resultCard(s) {
   const r = s.request;
-  const head = `<h2>${esc(r.from.join(", "))} → ${esc(r.to.join(", "))}</h2>
+  const head = `<div class="card-head"><h2>${esc(r.from.join(", "))} → ${esc(r.to.join(", "))}</h2>
+    ${s.result ? `<button type="button" class="remove" data-remove="${esc(s.id)}" title="Remove these results">×</button>` : ""}</div>
     <p class="muted small">${r.depart.map(dateText).join(", ")}${r.return.length ? ` · back ${r.return.map(dateText).join(", ")}` : " · one way"}${r.nonstop ? " · nonstop" : ""}</p>`;
-  const result = found[s.id];
-  if (!result) {
-    const waiting = Date.now() - s.asked < POLL_FOR_MS;
-    return `<article class="card">${head}<p class="muted">${waiting ? "Waiting for results… (submit the GitHub issue if you haven't)" : "No results yet. Check the issue on GitHub, or the Actions tab, for what went wrong."}</p></article>`;
-  }
+  const result = s.result;
+  if (!result) return `<article class="card">${head}<p class="muted">✈️ Searching for flights… this can take up to a minute.</p></article>`;
   const rows = result.options.map(o => {
     const first = o.legs[0], last = o.legs[o.legs.length - 1];
     return `<tr>
@@ -154,7 +170,7 @@ function resultCard(s) {
       <td>${esc([...new Set(o.legs.map(l => l.airline))].join(", "))}<span class="muted small">${o.legs.map(l => esc(l.number)).join(", ")}</span></td>
       <td>${time(first.depart)}<span class="muted small">arrives ${time(last.arrive)}</span></td>
       <td>${o.stops ? `${o.stops} stop${o.stops > 1 ? "s" : ""}` : "Nonstop"}<span class="muted small">${hours(o.minutes)}</span></td>
-      <td>${o.link?.startsWith("https://") ? `<a href="${esc(o.link)}" target="_blank" rel="noopener">Google Flights</a>` : ""}</td>
+      <td>${o.link?.startsWith("https://") ? `<a class="book" href="${esc(o.link)}" target="_blank" rel="noopener">View flight</a>` : ""}</td>
     </tr>`;
   }).join("");
   return `<article class="card">${head}
@@ -167,26 +183,9 @@ function resultCard(s) {
 }
 
 function drawSaved() {
-  $("results").innerHTML = savedSearches().map(resultCard).join("");
-}
-
-// Looks for results of searches still waiting, until each has them or has waited too long
-let pollTimer = null;
-async function poll() {
-  clearTimeout(pollTimer);
-  const waiting = savedSearches().filter(s => !found[s.id]);
-  for (const s of waiting) {
-    try {
-      const result = await fetchResult(s.id);
-      if (result) found[s.id] = result;
-    } catch (err) {
-      console.warn("Results unavailable", err);
-    }
-  }
-  drawSaved();
-  if (savedSearches().some(s => !found[s.id] && Date.now() - s.asked < POLL_FOR_MS)) pollTimer = setTimeout(poll, POLL_MS);
+  const all = [pending, shownOnly, ...savedSearches()].filter(Boolean);
+  $("results").innerHTML = all.map(resultCard).join("");
 }
 
 drawLists();
 drawSaved();
-poll();
