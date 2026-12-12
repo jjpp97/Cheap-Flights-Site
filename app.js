@@ -1,5 +1,5 @@
 // The repository this site lives in. Searches are opened as issues there and run by its Action.
-const REPO = "jjpp97/Cheap-Flights";
+const REPO = "jjpp97/Cheap-Flights-Site";
 const MAX_SEARCHES = 20;   // keep the same as search.py
 const POLL_MS = 10000;
 const POLL_FOR_MS = 6 * 60000;
