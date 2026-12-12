@@ -3,16 +3,49 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Cheap Flights</title>
+  <title>John's Cheap Flight Finder</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&display=swap">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <main>
-    <h1>Cheap Flights</h1>
-    <p class="muted">Add as many airports and dates as you like. Every combination is searched and the cheapest flights are listed.</p>
+  <!-- Falling snow, purely decorative -->
+  <div class="snow" aria-hidden="true">
+    <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+  </div>
 
+  <!-- The plane drawing, reused below -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="plane" viewBox="0 0 120 48">
+      <path d="M8 24 Q8 18 16 18 H100 Q116 18 118 25 Q116 30 102 30 H16 Q8 30 8 24 Z" fill="#f4f1ea"/>
+      <path d="M10 19 L2 4 H14 L30 19 Z" fill="#c62f2f"/>
+      <path d="M48 26 H72 L52 46 H42 Z" fill="#d8d2c4"/>
+      <path d="M16 22 L6 14 H14 L24 22 Z" fill="#d8d2c4"/>
+      <path d="M104 20 Q113 20 115 24 H104 Z" fill="#2f5f7a"/>
+      <g fill="#2f5f7a"><circle cx="40" cy="23" r="2"/><circle cx="50" cy="23" r="2"/><circle cx="60" cy="23" r="2"/><circle cx="70" cy="23" r="2"/><circle cx="80" cy="23" r="2"/><circle cx="90" cy="23" r="2"/></g>
+      <path d="M8 26 H112" stroke="#c62f2f" stroke-width="2"/>
+    </symbol>
+    <symbol id="hat" viewBox="0 0 40 34">
+      <path d="M4 26 Q14 2 32 6 Q26 14 28 26 Z" fill="#c62f2f"/>
+      <rect x="2" y="24" width="30" height="8" rx="4" fill="#fff"/>
+      <circle cx="33" cy="6" r="5" fill="#fff"/>
+    </symbol>
+  </svg>
+
+  <header class="banner">
+    <ul class="lights" aria-hidden="true"><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li></ul>
+    <div class="sky" aria-hidden="true">
+      <svg class="flyer"><use href="#plane"/></svg>
+      <svg class="flyer-hat"><use href="#hat"/></svg>
+    </div>
+    <h1>John's Cheap Flight Finder</h1>
+    <p>Pick your airports and dates, and the cheapest flights home for the holidays get listed below.</p>
+  </header>
+
+  <main>
     <form id="search" class="card" autocomplete="off">
-      <!-- Each list: type or pick a value, then Add (or Enter); click a chip to remove it -->
+      <!-- Airports: type a code, then Add (or Enter); click a chip to remove it -->
       <div class="field">
         <label for="from-in">From</label>
         <div class="adder"><input id="from-in" placeholder="SLC" maxlength="3"><button type="button" data-add="from">Add</button></div>
@@ -23,14 +56,15 @@
         <div class="adder"><input id="to-in" placeholder="MSP" maxlength="3"><button type="button" data-add="to">Add</button></div>
         <div class="chips" id="to-list"></div>
       </div>
+      <!-- Dates: click days on the calendar to pick or unpick them -->
       <div class="field">
-        <label for="depart-in">Departure dates</label>
-        <div class="adder"><input id="depart-in" type="date"><button type="button" data-add="depart">Add</button></div>
+        <span class="label">Departure dates</span>
+        <div class="calendar" id="depart-cal"></div>
         <div class="chips" id="depart-list"></div>
       </div>
       <div class="field">
-        <label for="return-in">Return dates <span class="muted">(leave empty for one way)</span></label>
-        <div class="adder"><input id="return-in" type="date"><button type="button" data-add="return">Add</button></div>
+        <span class="label">Return dates <span class="muted">(none for one way)</span></span>
+        <div class="calendar" id="return-cal"></div>
         <div class="chips" id="return-list"></div>
       </div>
       <label class="check"><input type="checkbox" id="nonstop" checked> Nonstop only</label>
@@ -40,6 +74,10 @@
     </form>
 
     <section id="results"></section>
+
+    <div class="runway" aria-hidden="true">
+      <svg><use href="#plane"/></svg><span>🎄</span><svg><use href="#plane"/></svg><span>🎁</span><svg><use href="#plane"/></svg>
+    </div>
     <p class="muted small">Prices from Google Flights through SerpAPI. Round-trip prices include the return flight; pick it on Google Flights.</p>
   </main>
   <script src="app.js"></script>

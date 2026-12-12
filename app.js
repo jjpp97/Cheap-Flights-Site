@@ -10,11 +10,14 @@ const esc = text => String(text ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;",
 const $ = id => document.getElementById(id);
 
 // ---------- The form ----------
+const AIRPORTS = ["from", "to"];
+const DATES = ["depart", "return"];
+
 function add(name) {
   const input = $(`${name}-in`);
-  const value = name === "from" || name === "to" ? input.value.trim().toUpperCase() : input.value;
+  const value = input.value.trim().toUpperCase();
   if (!value) return;
-  if ((name === "from" || name === "to") && !/^[A-Z]{3}$/.test(value)) { say("Airports are three-letter codes, like SLC."); return; }
+  if (!/^[A-Z]{3}$/.test(value)) { say("Airports are three-letter codes, like SLC."); return; }
   if (!lists[name].includes(value)) lists[name].push(value);
   lists[name].sort();
   input.value = "";
@@ -22,35 +25,77 @@ function add(name) {
   drawLists();
 }
 
+function toggleDate(name, day) {
+  lists[name] = lists[name].includes(day) ? lists[name].filter(v => v !== day) : [...lists[name], day].sort();
+  drawLists();
+}
+
 function drawLists() {
   for (const [name, values] of Object.entries(lists)) {
+    const label = DATES.includes(name) ? dateText : v => v;
     $(`${name}-list`).innerHTML = values.map(v =>
-      `<button type="button" class="chip" data-list="${name}" data-value="${esc(v)}" title="Remove">${esc(v)} ×</button>`).join("");
+      `<button type="button" class="chip" data-list="${name}" data-value="${esc(v)}" title="Remove">${esc(label(v))} ×</button>`).join("");
   }
+  DATES.forEach(drawCalendar);
   const n = lists.depart.length * Math.max(1, lists.return.length);
   $("cost").textContent = n ? `${n} search${n === 1 ? "" : "es"} (one per pair of dates)${n > MAX_SEARCHES ? `: the most at once is ${MAX_SEARCHES}` : ""}` : "";
 }
 
 function say(text) { $("form-note").textContent = text; }
 
+// ---------- Calendars ----------
+// Each calendar shows one month; days before today can't be picked
+const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const today = new Date();
+const thisMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+const shown = { depart: thisMonth, return: thisMonth };
+
+function drawCalendar(name) {
+  const month = shown[name];
+  const y = month.getFullYear(), m = month.getMonth();
+  const blanks = new Date(y, m, 1).getDay();
+  const days = new Date(y, m + 1, 0).getDate();
+  const cells = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"].map(d => `<span class="dow">${d}</span>`);
+  for (let i = 0; i < blanks; i++) cells.push("<span></span>");
+  for (let d = 1; d <= days; d++) {
+    const day = iso(new Date(y, m, d));
+    const cls = ["day", lists[name].includes(day) && "on", day === iso(today) && "today"].filter(Boolean).join(" ");
+    cells.push(`<button type="button" class="${cls}" data-cal="${name}" data-day="${day}"${day < iso(today) ? " disabled" : ""}
+      aria-pressed="${lists[name].includes(day)}">${d}</button>`);
+  }
+  $(`${name}-cal`).innerHTML = `<div class="cal-head">
+      <button type="button" data-cal="${name}" data-move="-1" aria-label="Previous month"${month <= thisMonth ? " disabled" : ""}>‹</button>
+      <span>${month.toLocaleDateString([], { month: "long", year: "numeric" })}</span>
+      <button type="button" data-cal="${name}" data-move="1" aria-label="Next month">›</button>
+    </div><div class="cal-grid">${cells.join("")}</div>`;
+}
+
 document.querySelectorAll("[data-add]").forEach(b => b.addEventListener("click", () => add(b.dataset.add)));
-for (const name of Object.keys(lists)) {
+for (const name of AIRPORTS) {
   $(`${name}-in`).addEventListener("keydown", e => {
     if (e.key === "Enter" || e.key === ",") { e.preventDefault(); add(name); }
   });
 }
 document.addEventListener("click", e => {
   const chip = e.target.closest(".chip");
-  if (!chip) return;
-  lists[chip.dataset.list] = lists[chip.dataset.list].filter(v => v !== chip.dataset.value);
-  drawLists();
+  const cal = e.target.closest("[data-cal]");
+  if (chip) {
+    lists[chip.dataset.list] = lists[chip.dataset.list].filter(v => v !== chip.dataset.value);
+    drawLists();
+  } else if (cal?.dataset.day) {
+    toggleDate(cal.dataset.cal, cal.dataset.day);
+  } else if (cal?.dataset.move) {
+    const m = shown[cal.dataset.cal];
+    shown[cal.dataset.cal] = new Date(m.getFullYear(), m.getMonth() + Number(cal.dataset.move), 1);
+    drawCalendar(cal.dataset.cal);
+  }
 });
 
 // Search: opens a pre-filled issue on GitHub; submitting it there starts the search
 $("search").addEventListener("submit", e => {
   e.preventDefault();
   // Anything typed but not added yet counts too
-  for (const name of Object.keys(lists)) if ($(`${name}-in`).value) add(name);
+  for (const name of AIRPORTS) if ($(`${name}-in`).value) add(name);
   if (!lists.from.length || !lists.to.length || !lists.depart.length) { say("Add at least one From airport, one To airport and one departure date."); return; }
   const n = lists.depart.length * Math.max(1, lists.return.length);
   if (n > MAX_SEARCHES) { say(`That is ${n} searches; remove some dates (the most at once is ${MAX_SEARCHES}).`); return; }
